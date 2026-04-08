@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-botvinkov}
+      POSTGRES_USER: ${POSTGRES_USER:-botvinkov}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-botvinkov}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
+  back:
+    build:
+      context: ./back
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-botvinkov}
+      POSTGRES_USER: ${POSTGRES_USER:-botvinkov}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-botvinkov}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
+  front:
+    build:
+      context: ./front
+    restart: unless-stopped
+    depends_on:
+      - back
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8081}:80"
+
+volumes:
+  postgres_data:
+
